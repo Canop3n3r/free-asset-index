@@ -1,12 +1,13 @@
 // Rijksmuseum (data.rijksmuseum.nl Linked Art search + id.rijksmuseum.nl records; keyless).
 // Link-only: items point at the Rijksmuseum object page; previews use the Rijksmuseum IIIF image server (iiif.micr.io).
 const SEARCH = 'https://data.rijksmuseum.nl/search/collection';
-export const RIJKS_CAP = 2000;
+export const RIJKS_CAP = 4000;
 // [search params, per-query cap]; small/specific queries first so they are not starved.
 export const RIJKS_QUERIES = [
   ['type=wallpaper', 22], ['type=pattern', 70], ['type=ornament', 111], ['title=ornamentprent', 42], ['type=ornament+print', 9],
   ['title=dragon', 94], ['type=costume', 60], ['type=silver', 45], ['type=sword', 140], ['title=pattern', 141],
   ['type=textile', 150], ['type=jewellery', 150], ['title=ornament', 250], ['type=tile', 250], ['type=furniture', 150], ['type=painting', 500],
+  ['type=ceramics', 250], ['type=armour', 150], ['type=helmet', 80], ['type=ship+model', 120], ['type=fan', 80], ['type=vase', 200], ['type=lace', 120], ['type=coin', 200], ['type=medal', 200], ['type=musical+instrument', 150],
 ];
 const PD_ZERO = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const PD_MARK = 'https://creativecommons.org/publicdomain/mark/1.0/';
