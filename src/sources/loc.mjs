@@ -2,7 +2,7 @@
 // (FSA/OWI photographs, HABS/HAER/HALS documentation), license 'Public Domain'. Link-only: items point at loc.gov;
 // previews are tile.loc.gov derivatives. robots.txt: /collections/ is allowed; Crawl-Delay 5 is honoured.
 const BASE = 'https://www.loc.gov/collections';
-export const LOC_CAP = 3600;
+export const LOC_CAP = 8000;
 export const LOC_DELAY_MS = 5200;
 // [collection slug, extra query ('' for none), per-query cap, display tag]
 export const LOC_QUERIES = [
@@ -12,7 +12,20 @@ export const LOC_QUERIES = [
   ['fsa-owi-black-and-white-negatives', 'farm', 300, 'fsa owi'],
   ['fsa-owi-black-and-white-negatives', 'street', 300, 'fsa owi'],
   ['fsa-owi-black-and-white-negatives', 'factory', 300, 'fsa owi'],
-];
+  ['fsa-owi-black-and-white-negatives', 'children', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'house', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'train', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'church', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'school', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'worker', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'truck', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'landscape', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'market', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'town', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'woman', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'man', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'horse', 300, 'fsa owi'],
+  ['fsa-owi-black-and-white-negatives', 'automobile', 300, 'fsa owi'],];
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const strip = u => String(u || '').replace(/#.*$/, '').replace(/^http:\/\//, 'https://');
 const GOV = 'U.S. Federal Government photographers (Library of Congress)';
