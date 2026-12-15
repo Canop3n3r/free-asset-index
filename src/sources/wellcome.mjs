@@ -2,8 +2,8 @@
 // Link-only: items point at the Wellcome work page; previews use the Wellcome IIIF image server.
 const API = 'https://api.wellcomecollection.org/catalogue/v2/images';
 const IIIF = 'https://iiif.wellcomecollection.org/image/';
-export const WELLCOME_QUERIES = ['botanical', 'anatomy', 'map', 'alchemy', 'ornament', 'pattern', 'creature', 'monster', 'costume', 'architecture', 'weapon', 'ship', 'mythology', 'dragon', 'skeleton', 'demon', 'plant', 'animal', 'insect', 'bird', 'fish', 'medieval', 'armour', 'skull', 'symbol', 'zodiac', 'astronomy', 'herbal', 'devil', 'witch'];
-export const WELLCOME_CAP = 4000;
+export const WELLCOME_QUERIES = ['botanical', 'anatomy', 'map', 'alchemy', 'ornament', 'pattern', 'creature', 'monster', 'costume', 'architecture', 'weapon', 'ship', 'mythology', 'dragon', 'skeleton', 'demon', 'plant', 'animal', 'insect', 'bird', 'fish', 'medieval', 'armour', 'skull', 'symbol', 'zodiac', 'astronomy', 'herbal', 'devil', 'witch', 'flower', 'tree', 'portrait', 'landscape', 'building', 'tool', 'instrument', 'heraldry', 'dance', 'mask', 'tattoo', 'textile', 'fruit', 'snake', 'horse', 'cat', 'dog', 'angel', 'saint', 'ghost', 'ruin', 'castle', 'sword'];
+export const WELLCOME_CAP = 8000;
 const LICENSES = { cc0: 'CC0', 'cc-by': 'CC-BY 4.0' };
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 
