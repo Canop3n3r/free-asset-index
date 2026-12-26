@@ -8,8 +8,21 @@ export function selectShards(manifest, source) {
   return source ? shards.filter(s => s.source === source) : shards.slice();
 }
 
+async function fetchJson(fetchImpl, url) {
+  const res = await fetchImpl(url);
+  if (!res || !res.ok) {
+    const status = res && 'status' in res ? res.status : 'network';
+    throw new Error(`Failed to load ${url} (${status})`);
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new Error(`Malformed JSON from ${url}`);
+  }
+}
+
 export async function readIndex(fetchImpl, url) {
-  const data = await (await fetchImpl(url)).json();
+  const data = await fetchJson(fetchImpl, url);
   if (Array.isArray(data)) return { type: 'array', items: data };
   if (isManifest(data)) return { type: 'manifest', manifest: data };
   throw new Error('unrecognized search index');
@@ -21,8 +34,9 @@ export async function loadNeededItems(fetchImpl, { manifestUrl = 'api/search-ind
   const shards = selectShards(index.manifest, source);
   const missing = shards.filter(s => !loaded.has(s.path));
   await Promise.all(missing.map(async s => {
-    const arr = await (await fetchImpl('api/' + s.path)).json();
-    loaded.set(s.path, Array.isArray(arr) ? arr : []);
+    const arr = await fetchJson(fetchImpl, 'api/' + s.path);
+    if (!Array.isArray(arr)) throw new Error(`Malformed shard api/${s.path}`);
+    loaded.set(s.path, arr);
   }));
   const items = [];
   for (const s of shards) items.push(...(loaded.get(s.path) || []));
