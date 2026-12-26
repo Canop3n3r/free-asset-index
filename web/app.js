@@ -18,7 +18,7 @@ const SOURCE_NAMES = {
 };
 const sourceName = id => SOURCE_NAMES[id] || id;
 const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${Number(n) === 1 ? one : many}`;
-let items = [], byId = new Map(), shown = PAGE, lastResults = [], loadError = null, creatorsShown = CREATORS_PAGE, creatorsQuery = '', lastFocusedCard = null;
+let items = [], byId = new Map(), shown = PAGE, lastResults = [], creatorsShown = CREATORS_PAGE, creatorsQuery = '', lastFocusedCard = null;
 
 const img = (i, big) => {
   const chain = [big ? i.image : i.thumbnail || i.image, big ? i.thumbnail : i.image].filter(Boolean);
@@ -31,7 +31,7 @@ document.addEventListener('error', e => {
   t.dataset.fb = rest.slice(1).join('|'); t.src = rest[0] || PLACEHOLDER;
 }, true);
 
-const card = i => `<button type="button" class="card" data-qv="${esc(i.id)}" aria-label="Open ${esc(i.title)}">
+const card = i => `<button type="button" class="card" data-qv="${esc(i.id)}" aria-label="Open ${esc(i.title)}, ${esc(i.license)}, by ${esc(i.creator)} on ${esc(sourceName(i.source))}">
   <div class="thumb">${img(i, false)}<span class="lic-badge ${i.license === 'CC0' ? 'cc0' : 'ccby'}">${esc(i.license)}</span></div>
   <div class="card-body"><h3 title="${esc(i.title)}">${esc(i.title)}</h3><p class="meta">${esc(i.creator)} · ${esc(sourceName(i.source))}</p></div></button>`;
 
@@ -126,33 +126,60 @@ function clearFilters() {
 }
 
 function showLoadError(err) {
-  loadError = err;
   const msg = esc(err?.message || 'Could not load the asset index.');
   $('#main').innerHTML = `<div class="error-state" role="alert"><p>${msg}</p><button type="button" id="retry">Retry</button></div>`;
 }
+
+function announceResults(message) { $('#results-status').textContent = message; }
 
 function creatorsListHtml(list, st) {
   const page = list.slice(0, creatorsShown);
   const rows = page.map(c => `<tr><td><a href="#/creator/${esc(c.slug)}">${esc(c.name)}</a></td><td>${c.count}</td><td>${esc(c.sources.map(sourceName).join(', '))}</td><td>${st[c.slug]?.views || 0}</td><td>${st[c.slug]?.clicks || 0}</td></tr>`).join('');
   const cards = page.map(c => `<li><a href="#/creator/${esc(c.slug)}">${esc(c.name)}</a><p class="meta">${plural(c.count, 'asset')} · ${esc(c.sources.map(sourceName).join(', '))}</p><p class="meta">${st[c.slug]?.views || 0} views · ${st[c.slug]?.clicks || 0} clicks</p></li>`).join('');
   const more = list.length > creatorsShown ? `<div class="creators-pager"><button type="button" id="creators-more">Load more creators</button><span class="note">Showing ${page.length.toLocaleString()} of ${list.length.toLocaleString()}</span></div>` : `<p class="note">${plural(list.length, 'creator')}</p>`;
-  return `<div class="creators-toolbar"><div class="filter-field filter-field-search"><label for="creators-q">Find a creator</label><input id="creators-q" type="search" value="${esc(creatorsQuery)}" placeholder="Search creators…"></div></div>
-  <div class="table-wrap"><table><thead><tr><th>Creator</th><th>Assets</th><th>Sources</th><th>Views</th><th>Clicks</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="table-wrap"><table><thead><tr><th>Creator</th><th>Assets</th><th>Sources</th><th>Views</th><th>Clicks</th></tr></thead><tbody>${rows}</tbody></table></div>
   <ul class="creators-list">${cards}</ul>${more}`;
 }
 
-async function render() {
+function renderCreators(g) {
+  const all = creatorStats(items);
+  const st = g || localStats();
+  $('#main').innerHTML = `<h2>Creators</h2><p class="note">${g ? 'Views/clicks across all visitors (anonymous, no personal data).' : 'Global stats unavailable; showing counts from this browser only.'}</p>
+  <div class="creators-toolbar"><div class="filter-field filter-field-search"><label for="creators-q">Find a creator</label><input id="creators-q" type="search" value="${esc(creatorsQuery)}" placeholder="Search creators…"></div></div>
+  <div id="creators-results"></div>`;
+  const results = $('#creators-results');
+  const update = () => {
+    if (!results.isConnected || location.hash !== '#/creators') return;
+    const q = creatorsQuery.trim().toLowerCase();
+    const list = q ? all.filter(c => c.name.toLowerCase().includes(q) || c.slug.includes(q) || c.sources.some(s => sourceName(s).toLowerCase().includes(q) || s.includes(q))) : all;
+    results.innerHTML = creatorsListHtml(list, st);
+    const count = plural(list.length, 'creator');
+    announceResults(list.length > creatorsShown ? `Showing ${creatorsShown.toLocaleString()} of ${count}` : count);
+  };
+  let timer;
+  $('#creators-q').addEventListener('input', e => {
+    creatorsQuery = e.target.value;
+    creatorsShown = CREATORS_PAGE;
+    clearTimeout(timer);
+    timer = setTimeout(update, 120);
+  });
+  results.addEventListener('click', e => {
+    if (!e.target.closest('#creators-more')) return;
+    creatorsShown += CREATORS_PAGE;
+    clearTimeout(timer);
+    update();
+  });
+  update();
+}
+
+async function render(isCurrent) {
   syncNav();
   updateFiltersBadge();
-  if (loadError) { showLoadError(loadError); return; }
   const h = location.hash;
   if (h === '#/creators') {
     $('#filters').hidden = true;
-    const g = await globalStats(); const st = g || localStats();
-    const all = creatorStats(items);
-    const q = creatorsQuery.trim().toLowerCase();
-    const list = q ? all.filter(c => c.name.toLowerCase().includes(q) || c.slug.includes(q) || c.sources.some(s => sourceName(s).toLowerCase().includes(q) || s.includes(q))) : all;
-    $('#main').innerHTML = `<h2>Creators</h2><p class="note">${g ? 'Views/clicks across all visitors (anonymous, no personal data).' : 'Global stats unavailable; showing counts from this browser only.'}</p>${creatorsListHtml(list, st)}`;
+    const g = await globalStats();
+    if (isCurrent()) renderCreators(g);
     return;
   }
   const m = h.match(/^#\/creator\/(.+)$/);
@@ -166,6 +193,7 @@ async function render() {
   const r = search(items, { ...p, limit: 200, offset: 0 });
   lastResults = fullResults(p);
   const countLabel = plural(r.total, 'result');
+  announceResults(countLabel);
   if (!r.total) {
     $('#main').innerHTML = head + `<p class="note" id="results-count">${countLabel}</p><div class="empty-state"><p>No assets match these filters.</p><button type="button" id="clear-filters">Clear search and filters</button></div>`;
     return;
@@ -176,41 +204,43 @@ function fullResults(p) { const out = []; let off = 0, r; do { r = search(items,
 
 const loadedShards = new Map();
 const index = {};
-async function ensureItems() {
+let t, loadVersion = 0;
+async function loadAndRender(version, loading) {
   const h = location.hash;
+  const isCurrent = () => version === loadVersion && h === location.hash;
   const needAll = h === '#/creators' || h.startsWith('#/creator/');
   const source = needAll ? '' : ($('#source')?.value || '');
-  items = await loadNeededItems(fetch, { manifestUrl: 'api/search-index.json', source, loaded: loadedShards, index });
-  byId = new Map(items.map(i => [i.id, i]));
-  const total = index.manifest?.total ?? items.length;
-  $('#count').textContent = `${plural(total, 'asset')} indexed.`;
-  loadError = null;
-}
-
-async function bootLoad() {
-  $('#main').innerHTML = `<p class="note">Loading index…</p>${skeleton()}`;
+  announceResults('');
+  $('#main').innerHTML = loading;
   try {
-    await ensureItems();
-    await render();
+    const nextItems = await loadNeededItems(fetch, { manifestUrl: 'api/search-index.json', source, loaded: loadedShards, index });
+    if (!isCurrent()) return;
+    items = nextItems;
+    byId = new Map(items.map(i => [i.id, i]));
+    const total = index.manifest?.total ?? items.length;
+    $('#count').textContent = `${plural(total, 'asset')} indexed.`;
+    await render(isCurrent);
   } catch (err) {
+    if (!isCurrent()) return;
     items = [];
     byId = new Map();
     showLoadError(err);
   }
 }
 
-let t; const rerender = () => { clearTimeout(t); t = setTimeout(async () => {
-  shown = PAGE;
-  $('#main').innerHTML = `<p class="note">Loading…</p>${skeleton(4)}`;
-  try {
-    await ensureItems();
-    await render();
-  } catch (err) {
-    items = [];
-    byId = new Map();
-    showLoadError(err);
-  }
-}, 120); };
+function bootLoad() {
+  clearTimeout(t);
+  return loadAndRender(++loadVersion, `<p class="note">Loading index…</p>${skeleton()}`);
+}
+
+function rerender() {
+  clearTimeout(t);
+  const version = ++loadVersion;
+  t = setTimeout(() => {
+    shown = PAGE;
+    loadAndRender(version, `<p class="note">Loading…</p>${skeleton(4)}`);
+  }, 120);
+}
 
 document.addEventListener('click', e => {
   const out = e.target.closest('a[data-out]'); if (out) track('click', out.dataset.out, out.dataset.id);
@@ -220,11 +250,16 @@ document.addEventListener('click', e => {
     copyText(ta, copyBtn);
     return;
   }
-  if (e.target.closest('#retry')) { loadError = null; bootLoad(); return; }
+  if (e.target.closest('#retry')) { bootLoad(); return; }
   if (e.target.closest('#clear-filters')) { clearFilters(); return; }
   if (e.target.closest('#filters-toggle')) { setFiltersOpen($('#filters-more')?.hidden); return; }
-  if (e.target.closest('#creators-more')) { creatorsShown += CREATORS_PAGE; render(); return; }
-  if (e.target.closest('#more')) { shown += PAGE; const g = $('#grid'); g.insertAdjacentHTML('beforeend', lastResults.slice(shown - PAGE, shown).map(card).join('')); if (shown >= lastResults.length) e.target.closest('#more').remove(); return; }
+  if (e.target.closest('#more')) {
+    shown += PAGE;
+    $('#grid').insertAdjacentHTML('beforeend', lastResults.slice(shown - PAGE, shown).map(card).join(''));
+    if (shown >= lastResults.length) e.target.closest('#more').remove();
+    announceResults(`Showing ${Math.min(shown, lastResults.length).toLocaleString()} of ${plural(lastResults.length, 'result')}`);
+    return;
+  }
   if (e.target.closest('[data-embed]')) {
     const btn = e.target.closest('[data-embed]');
     const u = btn.dataset.embed;
@@ -258,22 +293,11 @@ $('#qv')?.addEventListener('close', () => {
 });
 
 for (const f of FIELDS) $('#' + f)?.addEventListener('input', () => { updateFiltersBadge(); rerender(); });
-$('#creators-q') && null;
-document.addEventListener('input', e => {
-  if (e.target.id === 'creators-q') {
-    creatorsQuery = e.target.value;
-    creatorsShown = CREATORS_PAGE;
-    clearTimeout(t);
-    t = setTimeout(() => render(), 120);
-  }
-});
 
-addEventListener('hashchange', async () => {
+addEventListener('hashchange', () => {
   closeQuickView();
   shown = PAGE;
-  creatorsShown = CREATORS_PAGE;
-  creatorsQuery = '';
-  await bootLoad();
+  bootLoad();
 });
 
 const qs = new URLSearchParams(location.search); for (const f of FIELDS) if (qs.has(f) && $('#' + f)) $('#' + f).value = qs.get(f);

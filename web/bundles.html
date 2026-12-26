@@ -10,7 +10,8 @@
     <a href="https://github.com/Canop3n3r/free-asset-index" data-nav="github">GitHub</a>
   </nav>
 </header>
-<main id="main" aria-live="polite"><p class="note">Loading bundles…</p></main>
+<main id="main"><p class="note">Loading bundles…</p></main>
+<p class="sr-only" id="bundles-status" role="status" aria-live="polite"></p>
 <script type="module">
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SOURCE_NAMES = {
@@ -24,7 +25,8 @@ const sourceName = id => SOURCE_NAMES[id] || id;
 const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString()} ${Number(n) === 1 ? one : many}`;
 const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#0c0e11"/><path d="M2 7l2-3 2 2 1-1 1 2z" fill="#334"/></svg>');
 const main = document.getElementById('main');
-let idx = null;
+const status = document.getElementById('bundles-status');
+let idx = null, viewVersion = 0;
 
 document.addEventListener('error', e => {
   const t = e.target; if (t.tagName !== 'IMG') return;
@@ -60,31 +62,39 @@ function showError(err) {
 }
 
 async function show() {
-  const slug = location.hash.slice(1);
-  if (!slug) {
-    main.innerHTML = `<h2>Bundles</h2><div class="grid">${idx.map(b => `<article class="card bundle-card"><div class="card-body"><h3><a href="#${esc(b.slug)}">${esc(b.title)}</a></h3><p>${esc(b.description)}</p><p class="meta">${plural(b.count, 'asset')} · ${plural(b.creators, 'creator')} · ${esc(b.licenses.join(', '))}</p><p class="meta"><a href="api/bundles/${esc(b.slug)}.json">JSON manifest</a></p></div></article>`).join('')}</div>`;
-    return;
-  }
-  const b = await fetchJson(`api/bundles/${encodeURIComponent(slug)}.json`);
-  main.innerHTML = `<p><a href="#">← All bundles</a></p><h2>${esc(b.title)}</h2><p>${esc(b.description)} ${plural(b.count, 'asset')}. <a href="api/bundles/${esc(b.slug)}.json">JSON manifest</a></p>
+  const hash = location.hash;
+  const version = ++viewVersion;
+  const isCurrent = () => version === viewVersion && hash === location.hash;
+  const slug = hash.slice(1);
+  try {
+    if (!slug) {
+      if (!idx) {
+        const nextIdx = await fetchJson('api/bundles.json');
+        if (!isCurrent()) return;
+        idx = nextIdx;
+      }
+      main.innerHTML = `<h2>Bundles</h2><div class="grid">${idx.map(b => `<article class="card bundle-card"><div class="card-body"><h3><a href="#${esc(b.slug)}">${esc(b.title)}</a></h3><p>${esc(b.description)}</p><p class="meta">${plural(b.count, 'asset')} · ${plural(b.creators, 'creator')} · ${esc(b.licenses.join(', '))}</p><p class="meta"><a href="api/bundles/${esc(b.slug)}.json">JSON manifest</a></p></div></article>`).join('')}</div>`;
+      status.textContent = plural(idx.length, 'bundle');
+      return;
+    }
+    const b = await fetchJson(`api/bundles/${encodeURIComponent(slug)}.json`);
+    if (!isCurrent()) return;
+    main.innerHTML = `<p><a href="#">← All bundles</a></p><h2>${esc(b.title)}</h2><p>${esc(b.description)} ${plural(b.count, 'asset')}. <a href="api/bundles/${esc(b.slug)}.json">JSON manifest</a></p>
   <div class="credit-block"><label for="credits">Credit line</label><textarea id="credits" readonly rows="6">${esc(b.attribution)}</textarea><button type="button" id="copyall">Copy all credits</button><p class="note">${esc(b.note)}</p></div>
   <div class="grid">${b.items.slice(0, 300).map(i => `<article class="card bundle-card"><a href="${esc(i.url)}" target="_blank" rel="noopener">${i.thumbnail ? `<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(i.thumbnail)}" alt="${esc(i.title)} preview">` : `<div class="noimg">${esc(sourceName(i.source))}</div>`}<div class="card-body"><h3 title="${esc(i.title)}">${esc(i.title)}</h3></div></a><p class="meta">by ${esc(i.creator)} · <a class="lic" href="${esc(i.licenseUrl)}" target="_blank" rel="noopener">${esc(i.license)}</a></p></article>`).join('')}</div>${b.count > 300 ? `<p class="note">Showing 300 of ${b.count}. The JSON manifest has them all.</p>` : ''}`;
-  document.getElementById('copyall').onclick = e => copyCredits(e.currentTarget);
-}
-
-async function boot() {
-  main.innerHTML = `<p class="note">Loading bundles…</p>`;
-  try {
-    idx = await fetchJson('api/bundles.json');
-    await show();
+    document.getElementById('copyall').onclick = e => copyCredits(e.currentTarget);
+    status.textContent = `${b.title}: ${plural(b.count, 'asset')}`;
   } catch (err) {
-    showError(err);
+    if (isCurrent()) showError(err);
   }
 }
 
-addEventListener('hashchange', async () => {
-  try { await show(); }
-  catch (err) { showError(err); }
-});
+function boot() {
+  status.textContent = '';
+  main.innerHTML = `<p class="note">Loading bundles…</p>`;
+  show();
+}
+
+addEventListener('hashchange', show);
 boot();
 </script></body></html>
