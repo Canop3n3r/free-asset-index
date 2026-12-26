@@ -26,3 +26,47 @@ test('Source dropdown includes every index source and Wellcome Collection after 
   for (const s of sources) assert.ok(options.includes(s), `missing Source option for ${s}`);
   assert.match(select, /<option value="nga">National Gallery of Art<\/option><option value="wellcome">Wellcome Collection<\/option>/);
 });
+
+test('HIG audit contracts: headings, nav, filters, dialog, CSS affordances', () => {
+  const index = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const bundles = readFileSync(new URL('../web/bundles.html', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../web/api.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+
+  assert.match(index, /<h1 class="logo">/);
+  assert.match(bundles, /<h1 class="logo">/);
+  assert.match(api, /<h1 class="logo">/);
+  assert.match(index, /aria-current="page"/);
+  assert.match(bundles, /aria-current="page"/);
+  assert.match(api, /aria-current="page"/);
+  assert.match(api, /<nav aria-label="Site">/);
+  assert.match(index, /id="filters-more"/);
+  assert.match(index, /id="filters-toggle"/);
+  assert.match(index, /aria-live="polite"/);
+  assert.match(index, /aria-labelledby="qv-title"/);
+  assert.match(index, /<label for="q">Search<\/label>/);
+
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  assert.match(css, /min-height:\s*44px/);
+  assert.match(css, /#2563b8/);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /safe-area-inset/);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /-webkit-line-clamp:\s*2/);
+  assert.match(css, /object-fit:\s*contain/);
+
+  assert.match(app, /type="button" class="card"/);
+  assert.match(app, /await navigator\.clipboard\.writeText/);
+  assert.match(app, /Clear search and filters/);
+  assert.match(app, /role="alert"/);
+  assert.match(app, /SOURCE_NAMES/);
+  assert.match(app, /plural\(/);
+  assert.match(app, /closeQuickView/);
+  assert.match(app, /creators-q/);
+
+  assert.match(bundles, /await navigator\.clipboard\.writeText/);
+  assert.match(bundles, /role="alert"/);
+  assert.match(api, /class="pre-wrap"/);
+});

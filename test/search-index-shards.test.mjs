@@ -69,10 +69,12 @@ test('isManifest / selectShards distinguish the stub from an item array', () => 
   assert.deepEqual(selectShards(m, '').map(s => s.source), ['nga', 'nga', 'kenney']);
 });
 
+const okJson = (data) => ({ ok: true, status: 200, json: async () => data });
+
 test('loadNeededItems on a legacy item-array index returns it unchanged', async () => {
   const arr = [item('nga', '1')];
   const calls = [];
-  const fetchImpl = async (url) => { calls.push(url); return { json: async () => arr }; };
+  const fetchImpl = async (url) => { calls.push(url); return okJson(arr); };
   const index = {};
   const loaded = new Map();
   const items = await loadNeededItems(fetchImpl, { manifestUrl: 'api/search-index.json', source: 'nga', loaded, index });
@@ -97,7 +99,7 @@ test('loadNeededItems loads only the selected source shards, then the rest for a
   const fetchImpl = async (url) => {
     calls.push(url);
     if (!(url in files)) throw new Error('missing ' + url);
-    return { json: async () => files[url] };
+    return okJson(files[url]);
   };
   const index = {};
   const loaded = new Map();
@@ -110,8 +112,25 @@ test('loadNeededItems loads only the selected source shards, then the rest for a
 });
 
 test('readIndex rejects an unrecognized payload', async () => {
-  const fetchImpl = async () => ({ json: async () => ({ foo: 1 }) });
+  const fetchImpl = async () => okJson({ foo: 1 });
   await assert.rejects(() => readIndex(fetchImpl, 'api/search-index.json'), /unrecognized/);
+});
+
+test('readIndex and loadNeededItems fail clearly on HTTP errors', async () => {
+  const bad = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  await assert.rejects(() => readIndex(bad, 'api/search-index.json'), /Failed to load.*404/);
+  const manifest = {
+    schema: SEARCH_INDEX_SCHEMA, total: 1,
+    shards: [{ source: 'nga', path: 'search-index/nga.json', count: 1 }],
+  };
+  const fetchImpl = async (url) => {
+    if (url.endsWith('search-index.json')) return okJson(manifest);
+    return { ok: false, status: 500, json: async () => ([]) };
+  };
+  await assert.rejects(
+    () => loadNeededItems(fetchImpl, { manifestUrl: 'api/search-index.json', source: 'nga', loaded: new Map(), index: {} }),
+    /Failed to load.*500/,
+  );
 });
 
 test('search over a selected shard matches filtering the full index', async () => {
@@ -122,7 +141,7 @@ test('search over a selected shard matches filtering the full index', async () =
     { source: 'nga', path: 'search-index/nga.json', count: 2 },
   ] };
   const files = { 'api/search-index.json': manifest, 'api/search-index/kenney.json': kenney, 'api/search-index/nga.json': nga };
-  const fetchImpl = async (url) => ({ json: async () => files[url] });
+  const fetchImpl = async (url) => okJson(files[url]);
   const index = {}, loaded = new Map();
   const onlyNga = await loadNeededItems(fetchImpl, { manifestUrl: 'api/search-index.json', source: 'nga', loaded, index });
   const all = await loadNeededItems(fetchImpl, { manifestUrl: 'api/search-index.json', source: '', loaded, index });
